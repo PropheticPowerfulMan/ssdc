@@ -24,4 +24,5 @@ def can_read(user, document, grant):
 def can_approve(user, document, requester_id):
     return bool("approver" in user.roles and eligible(user, document)
                 and document.owner_id == user.id and requester_id != user.id
-                and document.status == "released")
+                and document.status == "released"
+                and (document.expires_at is None or future(document.expires_at)))

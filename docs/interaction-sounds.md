@@ -18,6 +18,9 @@ Les sons sont synthétisés localement par Web Audio (sinusoïdes courtes, volum
 | Demande enregistrée | Deux notes 494–622 Hz |
 | Décision d’approbation réussie | Trois notes 587–740–880 Hz |
 | Décision de refus réussie | Deux notes 392–311 Hz |
+| Annulation d’une demande | Trois notes 622–415–277 Hz |
+| Révocation d’un accès | Trois notes 466–349–196 Hz |
+| Réinitialisation de l’exercice fictif | Quatre notes 330–494–660–494 Hz |
 | Téléchargement autorisé obtenu | Trois notes descendantes 784–659–523 Hz |
 | Recherche, après 350 ms sans saisie | Note légère 660 Hz |
 | Changer un filtre ou une classification | Deux notes 554–740 Hz |
@@ -33,7 +36,7 @@ Les sons sont synthétisés localement par Web Audio (sinusoïdes courtes, volum
 | Installation confirmée par le navigateur | Trois notes 523–784–1047 Hz |
 | Activer une mise à jour | Trois notes 440–587–740 Hz |
 
-Les champs ordinaires ne sonnent pas à chaque caractère. Les sons de réussite ne sont jamais utilisés pour simuler un dépôt, une demande ou un téléchargement dans la démo. Les modules non livrés ne produisent pas de fausses confirmations. Les demandes de permissions du navigateur ne sont pas contournées et aucune lecture automatique n’est garantie si l’appareil ou le navigateur interdit l’audio.
+Les champs ordinaires ne sonnent pas à chaque caractère. Le dépôt et le téléchargement de documents classifiés restent bloqués dans la démo. L’exercice de demandes utilise les sons d’action avec un bandeau et des confirmations indiquant explicitement la simulation ; il ne produit aucune autorisation réelle. Les modules non livrés ne produisent pas de fausses confirmations. Les demandes de permissions du navigateur ne sont pas contournées et aucune lecture automatique n’est garantie si l’appareil ou le navigateur interdit l’audio.
 
 # Adaptation des écrans
 

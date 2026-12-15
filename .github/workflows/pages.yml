@@ -27,6 +27,10 @@ jobs:
           VITE_DEMO_MODE: 'true'
       - run: node --test scripts/test-pwa.mjs scripts/test-sounds.mjs
         working-directory: apps/frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/frontend
+      - run: node scripts/check-access-workflow.mjs
+        working-directory: apps/frontend
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/frontend/dist

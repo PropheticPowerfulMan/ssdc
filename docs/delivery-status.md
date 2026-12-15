@@ -7,7 +7,7 @@
 | Documents | Dépôt PDF/texte, scan bloquant, chiffrement, métadonnées filtrées, recherche locale sur liste autorisée | Quarantaine persistante, versions multiples, S3 privé et scan asynchrone |
 | Chiffrement | DEK par document, AES-GCM, AAD, enveloppe, dev KEK, adaptateur AWS KMS | Validation HSM/KMS, rewrap opérationnel et exercice de récupération |
 | Autorisation | Refus par défaut, rôle, habilitation, compartiments, département, besoin d’en connaître, expiration | Politiques contextuelles supplémentaires validées par institution |
-| Demandes | Justification, propriétaire approbateur, interdiction auto-approbation, grant temporaire, révocation | Routage multiple, notifications et registre de décisions séparé |
+| Demandes | Justification, propriétaire approbateur, interdiction auto-approbation, motif de décision, échéance plafonnée, annulation, révocation et registre filtrable ; exercice fictif public | Routage multiple, notifications et registre de décisions séparé |
 | Dashboard | Compteurs issus des documents autorisés, événements accessibles | Sessions, sauvegardes et santé détaillée : non configurés, sans valeurs inventées |
 | Audit | Événements SQL pour parcours documentaires et décisions | Collecteur externe append-only, corrélation, changements opérateur et événements IdP |
 | Monitoring/incidents | Limites explicites dans interface et docs | SIEM, alertes, incidents, affectations et notes |

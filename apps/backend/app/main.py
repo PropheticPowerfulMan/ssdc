@@ -4,17 +4,18 @@ from uuid import UUID
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
-from sqlalchemy import select, func, text
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from app.config import settings
 from app.body_limit import RequestBodyLimitMiddleware
 from app.db import database
 from app.models import User, Document, Version, Grant, AccessRequest, AuditEvent, now, uid
 from app.identity import current_user
-from app.policy import can_read, can_approve, eligible, future
+from app.policy import can_read, eligible
 from app.crypto import provider, encrypt, decrypt
 from app.integrations import scan, object_path
+from app.access import router as access_router
+from app.audit import audit, require
 
 
 @asynccontextmanager
@@ -29,6 +30,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="SSDC-RDC — proposition institutionnelle", version="0.1.0", lifespan=lifespan)
+app.include_router(access_router)
 app.add_middleware(RequestBodyLimitMiddleware, max_bytes=settings().max_upload_bytes + 64 * 1024)
 app.add_middleware(CORSMiddleware, allow_origins=[settings().frontend_origin],
                    allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
@@ -40,17 +42,6 @@ async def headers(request, call_next):
     response.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
                              "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"})
     return response
-
-
-def audit(db, user, action, resource=None, allowed=True):
-    db.add(AuditEvent(actor=user.id, action=action, resource=resource, allowed=allowed))
-    db.commit()
-
-
-def require(db, user, allowed, action, resource=None):
-    if not allowed:
-        audit(db, user, action, resource, False)
-        raise HTTPException(404, "Ressource indisponible")
 
 
 def visible(db, user, document):
@@ -154,70 +145,6 @@ def upload(title: str = Form(..., min_length=3, max_length=200),
         path.unlink(missing_ok=True)
         raise
     return metadata(doc)
-
-
-class RequestInput(BaseModel):
-    document_id: UUID
-    justification: str = Field(min_length=20, max_length=2000)
-
-
-@app.post("/api/v1/access-requests", status_code=201)
-def request_access(body: RequestInput, user: User = Depends(current_user), db: Session = Depends(database)):
-    doc = db.get(Document, str(body.document_id))
-    require(db, user, doc is not None and eligible(user, doc) and "reader" in user.roles
-            and doc.status == "released", "access.request", str(body.document_id))
-    request = AccessRequest(document_id=doc.id, user_id=user.id, justification=body.justification)
-    db.add(request)
-    audit(db, user, "access.request", doc.id)
-    return {"id": request.id, "status": request.status}
-
-
-@app.get("/api/v1/access-requests")
-def requests(user: User = Depends(current_user), db: Session = Depends(database)):
-    result = []
-    for request, doc in db.execute(select(AccessRequest, Document).join(Document, Document.id == AccessRequest.document_id)):
-        if request.user_id == user.id or can_approve(user, doc, request.user_id):
-            result.append({"id": request.id, "document_id": request.document_id,
-                           "user_id": request.user_id, "justification": request.justification, "status": request.status})
-    return result
-
-
-class DecisionInput(BaseModel):
-    approve: bool
-    hours: int = Field(default=24, ge=1, le=720)
-
-
-@app.post("/api/v1/access-requests/{request_id}/decision")
-def decide(request_id: UUID, body: DecisionInput, user: User = Depends(current_user), db: Session = Depends(database)):
-    request = db.scalar(select(AccessRequest).where(AccessRequest.id == str(request_id)).with_for_update())
-    doc = db.get(Document, request.document_id) if request else None
-    require(db, user, request is not None and can_approve(user, doc, request.user_id), "access.decision", str(request_id))
-    if request.status != "pending":
-        raise HTTPException(409, "Demande déjà traitée")
-    target = db.get(User, request.user_id)
-    if body.approve and not eligible(target, doc):
-        raise HTTPException(409, "Habilitation du demandeur invalide")
-    request.status = "approved" if body.approve else "rejected"
-    request.decided_by, request.decided_at = user.id, now()
-    if body.approve:
-        grant = db.get(Grant, (doc.id, request.user_id))
-        if grant is None:
-            grant = Grant(document_id=doc.id, user_id=request.user_id)
-            db.add(grant)
-        grant.expires_at = now() + timedelta(hours=body.hours)
-    audit(db, user, "access." + request.status, doc.id)
-    return {"status": request.status}
-
-
-@app.post("/api/v1/documents/{document_id}/revoke/{subject}")
-def revoke(document_id: UUID, subject: str, user: User = Depends(current_user), db: Session = Depends(database)):
-    doc = db.get(Document, str(document_id))
-    require(db, user, doc is not None and can_approve(user, doc, subject), "access.revoke", str(document_id))
-    grant = db.get(Grant, (doc.id, subject))
-    if grant:
-        db.delete(grant)
-    audit(db, user, "access.revoke", doc.id)
-    return {"status": "revoked"}
 
 
 @app.get("/api/v1/dashboard")

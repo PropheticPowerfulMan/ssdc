@@ -1,3 +1,5 @@
+import AccessRequests from "./components/AccessRequests";
+import { createDemoRequests, type AccessRequest } from "./services/access";
 import ProjectDownloads from "./components/ProjectDownloads";
 import SoundSettings from "./components/SoundSettings";
 import InstallApp from "./components/InstallApp";
@@ -48,13 +50,6 @@ import {
 } from "./services/sounds";
 import LoginPage from "./pages/LoginPage";
 type Event = { action: string; allowed: boolean; created_at: string };
-type Access = {
-  id: string;
-  document_id: string;
-  user_id: string;
-  justification: string;
-  status: string;
-};
 const navigation = [
   { name: "Tableau de bord", icon: LayoutDashboard },
   { name: "Documents", icon: Files },
@@ -67,6 +62,12 @@ const actions: Record<string, string> = {
   "document.read": "Consultation de document",
   "document.upload": "Nouveau document déposé",
   "access.approved": "Demande d’accès approuvée",
+  "access.request": "Demande d’accès créée",
+  "access.rejected": "Demande d’accès refusée",
+  "access.cancelled": "Demande d’accès annulée",
+  "access.revoke": "Autorisation révoquée",
+  "access.list": "Consultation des demandes",
+  "exercise.reset": "Exercice fictif réinitialisé",
   "document.list": "Consultation du répertoire",
   "document.metadata": "Consultation des métadonnées",
 };
@@ -104,7 +105,9 @@ export default function App({ startupError = "" }: { startupError?: string }) {
   const [page, setPage] = useState("Tableau de bord"),
     [docs, setDocs] = useState<Document[]>(demo ? samples : []),
     [events, setEvents] = useState<Event[]>(demo ? sampleEvents : []),
-    [requests, setRequests] = useState<Access[]>([]),
+    [requests, setRequests] = useState<AccessRequest[]>(() =>
+      demo ? createDemoRequests() : [],
+    ),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("all"),
     [viewer, setViewer] = useState<Document | null>(null),
@@ -191,7 +194,7 @@ export default function App({ startupError = "" }: { startupError?: string }) {
       setName(me.name);
       setRoles(me.roles);
       setDocs(await api<Document[]>("/documents"));
-      setRequests(await api<Access[]>("/access-requests"));
+      setRequests(await api<AccessRequest[]>("/access-requests"));
       if (me.roles.includes("auditor")) setEvents(await api<Event[]>("/audit"));
     } catch (e) {
       notify((e as Error).message, "error");
@@ -326,45 +329,6 @@ export default function App({ startupError = "" }: { startupError?: string }) {
       notify((e as Error).message, "error");
     } finally {
       setBusy(false);
-    }
-  }
-  async function requestAccess(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (demo) {
-      notify(
-        "Les demandes réelles nécessitent une session Keycloak.",
-        "blocked",
-      );
-      return;
-    }
-    const form = new FormData(e.currentTarget);
-    playSound("requestStart");
-    try {
-      await api("/access-requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          document_id: form.get("document_id"),
-          justification: form.get("justification"),
-        }),
-      });
-      notify("Demande enregistrée.", "requestSuccess");
-      await refresh();
-    } catch (e) {
-      notify((e as Error).message, "error");
-    }
-  }
-  async function decide(id: string, approve: boolean) {
-    try {
-      await api("/access-requests/" + id + "/decision", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ approve, hours: 24 }),
-      });
-      await refresh();
-      notify("Décision enregistrée.", approve ? "approve" : "reject");
-    } catch (e) {
-      notify((e as Error).message, "error");
     }
   }
   const documentTable = (
@@ -520,9 +484,7 @@ export default function App({ startupError = "" }: { startupError?: string }) {
               <span>{n.name}</span>
               {n.name === "Demandes d’accès" && (
                 <span className="nav-count">
-                  {demo
-                    ? "2"
-                    : requests.filter((r) => r.status === "pending").length}
+                  {requests.filter((r) => r.status === "pending").length}
                 </span>
               )}
               {page === n.name && <ChevronRight size={15} />}
@@ -988,62 +950,28 @@ export default function App({ startupError = "" }: { startupError?: string }) {
                 </section>
               )}
               {page === "Demandes d’accès" && (
-                <section className="panel policy-list">
-                  <h3>Demander une autorisation nominative</h3>
-                  <p>
-                    L’identifiant du document doit être communiqué par son
-                    propriétaire. Aucun répertoire de documents non autorisés
-                    n’est exposé.
-                  </p>
-                  <form onSubmit={requestAccess}>
-                    <label>
-                      Identifiant du document
-                      <input
-                        name="document_id"
-                        required
-                        placeholder="UUID communiqué par le propriétaire"
-                      />
-                    </label>
-                    <label>
-                      Justification du besoin d’en connaître
-                      <textarea
-                        name="justification"
-                        required
-                        minLength={20}
-                        maxLength={2000}
-                      />
-                    </label>
-                    <button className="primary">Transmettre la demande</button>
-                  </form>
-                  <h3 className="mt-8">Demandes visibles</h3>
-                  {!requests.length ? (
-                    <div className="empty">
-                      {demo
-                        ? "Les décisions réelles seront disponibles après connexion au backend."
-                        : "Aucune demande."}
-                    </div>
-                  ) : (
-                    requests.map((r) => (
-                      <article key={r.id}>
-                        <div>
-                          <b>{r.status}</b>
-                          <p>{r.justification}</p>
-                        </div>
-                        {r.status === "pending" &&
-                          r.user_id !== identity.subject && (
-                            <div>
-                              <button onClick={() => void decide(r.id, true)}>
-                                Approuver 24 h
-                              </button>
-                              <button onClick={() => void decide(r.id, false)}>
-                                Refuser
-                              </button>
-                            </div>
-                          )}
-                      </article>
-                    ))
-                  )}
-                </section>
+                <AccessRequests
+                  items={requests}
+                  onChange={setRequests}
+                  onNotify={notify}
+                  onAudit={(action) => {
+                    if (demo)
+                      setEvents((previous) =>
+                        [
+                          {
+                            action,
+                            allowed: true,
+                            created_at: new Date().toISOString(),
+                          },
+                          ...previous,
+                        ].slice(0, 200),
+                      );
+                    else if (roles.includes("auditor"))
+                      void api<Event[]>("/audit")
+                        .then(setEvents)
+                        .catch(() => {});
+                  }}
+                />
               )}
               {page === "Journal d’audit" && (
                 <section className="panel policy-list">

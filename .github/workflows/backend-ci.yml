@@ -5,6 +5,17 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ssdc_test
+          POSTGRES_PASSWORD: ssdc_test_ci_only
+          POSTGRES_DB: ssdc_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ssdc_test -d ssdc_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,4 +27,5 @@ jobs:
         working-directory: apps/backend
         env:
           DATABASE_URL: sqlite://
+          TEST_POSTGRES_URL: postgresql+psycopg://ssdc_test:ssdc_test_ci_only@localhost:5432/ssdc_test
       - run: pip install pip-audit && pip-audit

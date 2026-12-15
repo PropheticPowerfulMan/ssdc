@@ -58,3 +58,9 @@ Connexion institutionnelle centrée sur l’emblème fourni, thème clair blanc 
 Concepteur et propriétaire du projet et du manuel utilisateur : **LOKALA LOMBOTO Jonathan**. Le projet reste une proposition non accréditée ; la présence de l’emblème fourni n’implique pas d’agrément institutionnel.
 
 Le manuel utilisateur illustré, rédigé en français et signé au nom de LOKALA LOMBOTO Jonathan comme concepteur et propriétaire, est distribué depuis `apps/frontend/public/manual/Manuel_utilisateur_SSDC-RDC.pdf`. Ses sources et captures réelles se trouvent dans `docs/manual/`.
+
+## Complément : gestion des demandes d’accès
+
+Le parcours de demande est désormais complet dans l’interface : création, suivi filtrable, annulation par l’auteur, décision motivée avec durée choisie et révocation. Les dates, motifs et échéances sont conservés ; les autorisations restent contrôlées côté serveur. La version publique permet un exercice interactif entièrement fictif, sans appel API.
+
+Voir [le fonctionnement et la migration 0002](docs/access-workflow.md). Appliquer `alembic upgrade head` avant de lancer le backend sur une base existante. Les workflows vérifient désormais les décisions concurrentes sur PostgreSQL et le parcours navigateur sur quatre formats.

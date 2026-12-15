@@ -22,19 +22,29 @@ export async function connect() {
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (demo) throw new Error("Action réservée au serveur institutionnel.");
   await identity.updateToken(30);
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", "Bearer " + identity.token);
   const response = await fetch(
     (import.meta.env.VITE_API_URL || "") + "/api/v1" + path,
     {
       ...init,
-      headers: { ...init.headers, Authorization: "Bearer " + identity.token },
+      headers,
     },
   );
-  if (!response.ok)
-    throw new Error(
+  if (!response.ok) {
+    let message =
       response.status === 401
         ? "Session expirée : reconnectez-vous."
-        : "Opération refusée ou service indisponible.",
-    );
+        : "Opération refusée ou service indisponible.";
+    if (response.status === 409 || response.status === 422) {
+      const body = await response.json().catch(() => null);
+      message =
+        typeof body?.detail === "string"
+          ? body.detail.slice(0, 400)
+          : "Vérifiez les champs saisis et leur longueur.";
+    }
+    throw new Error(message);
+  }
   return response.json();
 }
 export async function content(id: string) {
