@@ -11,5 +11,3 @@ def require(db, user, allowed, action, resource=None):
     if not allowed:
         audit(db, user, action, resource, False)
         raise HTTPException(404, "Ressource indisponible")
-
-
