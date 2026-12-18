@@ -134,6 +134,12 @@ async function assertUsable(page, version) {
 }
 
 let browser;
+let step = "launch";
+const watchdog = setTimeout(() => {
+  console.error("Release test timeout during " + step);
+  process.exit(1);
+}, 150000);
+watchdog.unref();
 try {
   await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -159,6 +165,7 @@ try {
   await context.route("https://fonts.gstatic.com/**", (route) => route.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
+  step = "load initial application and controller";
   await page.goto(base, { waitUntil: "domcontentloaded" });
   await assertUsable(page, versionA);
   console.log(
@@ -166,6 +173,7 @@ try {
   );
 
   for (const mode of ["invalid", "unavailable"]) {
+    step = "check " + mode;
     versionResponse = mode;
     const [response] = await Promise.all([
       page.waitForResponse(
@@ -176,9 +184,14 @@ try {
       ),
       manual(page).click(),
     ]);
-    await response.finished();
+
     if (mode === "invalid")
       assert.equal((await response.json()).version, "invalid");
+    // A 503 may have no body. Wait for the application to finish its check.
+    await page
+      .getByRole("status")
+      .filter({ hasText: "Vérification indisponible" })
+      .waitFor();
     await manual(page).click({ trial: true, timeout: 10000 });
     await assertUsable(page, versionA);
     console.log(
@@ -188,6 +201,7 @@ try {
 
   versionResponse = "valid";
   // A second tab with a draft must survive another tab activating the new worker.
+  step = "prepare draft";
   const draft = await context.newPage();
   await draft.goto(base, { waitUntil: "domcontentloaded" });
   await explorer(draft).click();
@@ -196,6 +210,7 @@ try {
     .click();
   const title = draft.locator('input[name="title"]');
   await title.fill("Dossier de test");
+  step = "update to release B";
   release = versionB;
   await manual(page).click();
   const dialog = mandatory(page);
@@ -215,6 +230,7 @@ try {
     install.click({ timeout: 45000 }),
   ]);
   await assertUsable(page, versionB);
+  step = "verify draft retention";
   await draft.evaluate(() => window.dispatchEvent(new Event("online")));
   const gate = mandatory(draft);
   await gate.waitFor();
@@ -241,6 +257,7 @@ try {
   );
 
   // Simulate reopening after a deployment with an older accepted build.
+  step = "reopen application";
   await page.evaluate(
     ([scope, version]) =>
       localStorage.setItem("ssdc:accepted-release:" + scope, version),
@@ -255,6 +272,7 @@ try {
   console.log("Reopening after a deployment requires acceptance once.");
   // Re-open at the canonical URL. Disallow the server even for browser versions
   // whose offline emulation does not affect requests issued by the worker itself.
+  step = "offline navigation";
   requestsEnabled = false;
   await context.setOffline(true);
   const offline = await context.newPage();
@@ -268,6 +286,7 @@ try {
     "The updated login and demonstration reopen offline on release B.",
   );
 } finally {
+  step = "close Chromium";
   await browser?.close();
   server.closeAllConnections();
   server.close();

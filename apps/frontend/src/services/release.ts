@@ -35,7 +35,7 @@ function accept(version: string) {
   try {
     localStorage.setItem(key, version);
   } catch {
-    /* Navigation privÃ©e */
+    /* Navigation privée */
   }
 }
 
@@ -137,16 +137,16 @@ async function check() {
       announce(accepted() === current ? "" : current);
     }
   }
-  if (target) return "Mise Ã  jour obligatoire";
+  if (target) return "Mise à jour obligatoire";
   if (!online)
-    return "VÃ©rification indisponible. RÃ©essayez une fois en ligne.";
+    return "Vérification indisponible. Réessayez une fois en ligne.";
   return !reg
-    ? "Version Ã  jour. Mode hors connexion indisponible."
-    : "Votre application est Ã  jour.";
+    ? "Version à jour. Mode hors connexion indisponible."
+    : "Votre application est à jour.";
 }
 export async function checkRelease(force = false) {
   if (!valid(current))
-    return "VÃ©rification disponible sur la version publiÃ©e.";
+    return "Vérification disponible sur la version publiée.";
   if (!force && Date.now() - lastCheck < 5000) return "";
   checking ??= check().finally(() => {
     checking = undefined;
