@@ -69,24 +69,60 @@ async function walk(directory, prefix = "") {
     const name = prefix + item.name;
     if (item.isDirectory())
       result.push(...(await walk(path.join(directory, item.name), name + "/")));
-    else if (!name.endsWith(".map") && name !== "sw.js") result.push(name);
+    else if (
+      !name.endsWith(".map") &&
+      !["sw.js", "app-version.json"].includes(name)
+    )
+      result.push(name);
   }
   return result;
 }
 const assets = (await walk(out)).sort();
-const hash = createHash("sha256");
+const index = path.join(out, "index.html");
+const html = (await readFile(index, "utf8")).replace(
+  /<meta name="ssdc-version" content="[0-9a-f]{64}">/,
+  "",
+);
+const scope = process.env.GITHUB_ACTIONS ? "/ssdc/" : "/";
+const hash = createHash("sha256").update(scope);
 for (const asset of assets)
-  hash.update(asset).update(await readFile(path.join(out, asset)));
-const version = hash.digest("hex").slice(0, 16);
+  hash
+    .update(asset)
+    .update(
+      asset === "index.html" ? html : await readFile(path.join(out, asset)),
+    );
+const version = hash.digest("hex");
+await writeFile(
+  index,
+  html.replace(
+    "</head>",
+    `<meta name="ssdc-version" content="${version}"></head>`,
+  ),
+);
+await writeFile(
+  path.join(out, "app-version.json"),
+  JSON.stringify({ app: "ssdc-rdc", scope, version }),
+);
 const worker = `/* Static application shell only. Never cache API, tokens or documents. */
 const ROOT = new URL('./', self.location.href);
 const PREFIX = 'ssdc-shell-' + ROOT.pathname + '-';
 const CACHE = PREFIX + '${version}';
 const FILES = ${JSON.stringify(assets)};
 const URLS = new Set(FILES.map(file => new URL(file, ROOT).href));
-self.addEventListener('install', event => event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll([...URLS]);})()));
+self.addEventListener('install', event => event.waitUntil((async()=>{
+ const cache=await caches.open(CACHE);
+ await cache.addAll([...URLS].map(url=>new Request(url,{cache:'reload',credentials:'omit'})));
+ const entry=await cache.match(new URL('index.html',ROOT).href);
+ if(!entry || !(await entry.text()).includes('name="ssdc-version" content="${version}"')){
+  await caches.delete(CACHE);
+  throw Error('Inconsistent application release');
+ }
+})()));
 self.addEventListener('activate', event => event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith(PREFIX)&&name!==CACHE)await caches.delete(name);await self.clients.claim();})()));
-self.addEventListener('message', event => {if(event.data?.type==='ACTIVATE_UPDATE')self.skipWaiting();});
+self.addEventListener('message', event => {
+ if(event.data?.type==='GET_VERSION')event.ports[0]?.postMessage('${version}');
+ if(event.data?.type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
+});
 self.addEventListener('fetch', event => {
  const request=event.request, url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==ROOT.origin||request.headers.has('authorization')||url.search||!url.pathname.startsWith(ROOT.pathname))return;

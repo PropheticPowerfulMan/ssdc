@@ -31,3 +31,59 @@ def test_migration_preserves_legacy_request_and_supports_rollback(tmp_path, monk
     assert "granted_until" not in {c["name"] for c in inspect(engine).get_columns("access_requests")}
     command.upgrade(config,"head")
     engine.dispose()
+
+
+def test_history_migration_links_only_supported_decisions(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import text
+
+    root = Path(__file__).resolve().parents[1]
+    engine = create_engine("sqlite:///" + str(tmp_path / "history.sqlite"))
+    monkeypatch.setattr(db_module, "engine", engine)
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "migrations"))
+    command.upgrade(config, "0002")
+    tables = MetaData()
+    tables.reflect(engine)
+    date = datetime.now(timezone.utc)
+    deadline = date + timedelta(hours=4)
+    with engine.begin() as connection:
+        for subject in ("owner", "reader", "ambiguous", "other"):
+            connection.execute(tables.tables["users"].insert(), dict(
+                id=subject, name=subject, department="DANTIC", roles=["reader"],
+                clearance=2, compartments=[], clearance_expires=deadline, active=True))
+        connection.execute(tables.tables["documents"].insert(), dict(
+            id="doc", title="Fictional history example", owner_id="owner", department="DANTIC",
+            classification=1, compartments=[], status="released", created_at=date, legal_hold=False))
+        for subject in ("owner", "reader", "ambiguous", "other"):
+            connection.execute(tables.tables["document_permissions"].insert(),
+                               dict(document_id="doc", user_id=subject, expires_at=deadline))
+        for rid, subject, decision_date, known_deadline in (
+            ("old", "reader", date - timedelta(days=1), None),
+            ("recent", "reader", date, None),
+            ("tie1", "ambiguous", date, None), ("tie2", "ambiguous", date, None),
+            ("owner-approval", "owner", date, None),
+            ("mismatched", "other", date, date + timedelta(hours=1)),
+        ):
+            connection.execute(tables.tables["access_requests"].insert(), dict(
+                id=rid, document_id="doc", user_id=subject, justification="Fictional mission",
+                status="approved", decided_at=decision_date, granted_until=known_deadline))
+    command.upgrade(config, "head")
+    with engine.connect() as connection:
+        permissions = dict(connection.execute(text("SELECT user_id, request_id FROM document_permissions")).all())
+        assert permissions == {"reader": "recent", "ambiguous": None, "owner": None, "other": None}
+        rows = connection.execute(text(
+            "SELECT id, granted_until, revoked_at FROM access_requests ORDER BY id"
+        )).all()
+        assert {rid for rid, expiry, _ in rows if expiry} == {"recent", "mismatched"}
+        assert all(revoked is None for _, _, revoked in rows)
+        assert connection.execute(text(
+            "SELECT COUNT(*) FROM access_requests r JOIN document_permissions g "
+            "ON g.request_id = r.id WHERE g.expires_at = r.granted_until"
+        )).scalar() == 1
+    command.downgrade(config, "0002")
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT COUNT(*) FROM document_permissions")).scalar() == 4
+        assert connection.execute(text("SELECT COUNT(*) FROM access_requests")).scalar() == 6
+    command.upgrade(config, "head")
+    engine.dispose()

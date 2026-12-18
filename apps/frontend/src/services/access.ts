@@ -11,6 +11,7 @@ export type AccessRequest = {
   decided_at: string | null;
   decision_reason: string | null;
   grant_expires_at: string | null;
+  revoked_at: string | null;
   can_decide: boolean;
   can_cancel: boolean;
   can_revoke: boolean;
@@ -18,7 +19,7 @@ export type AccessRequest = {
 export const accessLabels: Record<string, string> = {
   pending: "En attente",
   active: "Accès actif",
-  approved: "Approuvée",
+  approved: "Approbation passée",
   rejected: "Refusée",
   cancelled: "Annulée",
   revoked: "Accès révoqué",
@@ -32,6 +33,7 @@ export function createDemoRequests(): AccessRequest[] {
     decided_at: null,
     decision_reason: null,
     grant_expires_at: null,
+    revoked_at: null,
     can_decide: false,
     can_cancel: false,
     can_revoke: false,

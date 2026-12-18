@@ -1,0 +1,887 @@
+/* The original seal is decorative, non-interactive and stays behind the content. */
+:root {
+  --seal: url("/assets/embleme-rdc.jpeg");
+  --ink-blend: multiply;
+  --ink-filter: grayscale(1) sepia(0.38);
+  --ink-alpha: 0.095;
+  --gilt: #87642f;
+  --display: Georgia, "Times New Roman", serif;
+}
+:root[data-theme="dark"],
+.login-page,
+.sidebar,
+.toast,
+.welcome,
+.release-dialog {
+  --ink-blend: screen;
+  --ink-filter: grayscale(1) invert(1) sepia(0.55);
+  --ink-alpha: 0.115;
+}
+:root[data-theme="dark"] {
+  --gilt: #e0c185;
+}
+:root:not([data-theme="dark"]) .login-card {
+  --ink-blend: multiply;
+  --ink-filter: grayscale(1) sepia(0.35);
+  --ink-alpha: 0.095;
+}
+:where(
+  .login-page,
+  .shell,
+  .login-card,
+  .sidebar,
+  .welcome,
+  .panel,
+  .modal,
+  .access-confirm,
+  .toast,
+  .release-dialog,
+  .install-help,
+  .sound-settings[open] > div,
+  .login-details[open],
+  .audit-journal details[open]
+) {
+  isolation: isolate;
+}
+:where(
+  .shell,
+  .login-card,
+  .panel,
+  .access-confirm,
+  .install-help,
+  .sound-settings[open] > div,
+  .login-details[open],
+  .audit-journal details[open]
+) {
+  position: relative;
+}
+:where(
+  .login-page,
+  .shell,
+  .login-card,
+  .sidebar,
+  .welcome,
+  .panel,
+  .modal,
+  .access-confirm,
+  .toast,
+  .release-dialog,
+  .install-help,
+  .sound-settings[open] > div,
+  .login-details[open],
+  .audit-journal details[open]
+)::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  background: var(--seal) center / contain no-repeat;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  width: min(48%, 350px);
+  height: auto;
+  max-height: 96%;
+  top: 50%;
+  right: 4%;
+  left: auto;
+  transform: translateY(-50%);
+  opacity: var(--ink-alpha);
+  filter: var(--ink-filter);
+  mix-blend-mode: var(--ink-blend);
+}
+.shell {
+  min-height: 100dvh;
+}
+.shell::before {
+  position: fixed;
+  right: 3vw;
+  top: 32vh;
+  width: min(52vw, 77vh, 780px);
+  opacity: 0.105;
+}
+.sidebar {
+  background: linear-gradient(160deg, #0c2949, #06192f 78%);
+}
+.sidebar::before {
+  top: 49%;
+  right: 2%;
+  width: 96%;
+  opacity: 0.1;
+}
+.login-page {
+  background:
+    radial-gradient(ellipse at 29% 48%, #164262 0%, transparent 58%),
+    linear-gradient(122deg, #061930, #0b2949 67%, #081d36);
+}
+.login-page::before {
+  width: min(50vw, 71vh, 730px);
+  height: auto;
+  left: max(3vw, calc(50vw - 585px));
+  top: 49%;
+  right: auto;
+  border: none;
+  box-shadow: none;
+  opacity: 0.12;
+}
+.login-card::before,
+.modal::before,
+.release-dialog::before {
+  width: min(89%, 440px);
+  top: 48%;
+  right: 50%;
+  transform: translate(50%, -50%);
+  opacity: 0.118;
+}
+.login-card::before {
+  opacity: 0.075;
+}
+.toast::before,
+.sidebar .install-help::before,
+.sound-settings[open] > div::before,
+.login-details[open]::before {
+  width: 36%;
+  opacity: 0.12;
+}
+.access-confirm::before,
+.install-help::before,
+.audit-journal details[open]::before {
+  width: min(180px, 42%);
+}
+.panel::before {
+  opacity: 0.06;
+}
+.panel.access-register::before,
+.panel.doc-library::before,
+.panel.audit-journal::before {
+  top: clamp(5px, 3%, 30px);
+  transform: none;
+  width: min(46%, 425px);
+  right: 2%;
+  opacity: 0.09;
+}
+.login-top {
+  max-width: 1130px;
+  padding: max(18px, env(safe-area-inset-top)) 0 14px;
+}
+.login-story h1,
+.welcome h2 {
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: -0.033em;
+}
+.login-story h1 {
+  font-size: clamp(32px, 3.56vw, 55px);
+  line-height: 1.18;
+}
+.login-story h1 em,
+.welcome h2 em {
+  font-style: italic;
+  color: #f0cc88;
+}
+.login-story > p {
+  max-width: 390px;
+  color: #c5d5e2;
+}
+.login-overline,
+.login-motto {
+  color: #c4d6e4;
+}
+.login-motto {
+  margin-top: 32px;
+  letter-spacing: 0.36em;
+}
+.login-layout {
+  min-height: calc(100dvh - 240px);
+  gap: 4vw;
+  margin: 24px auto;
+}
+.login-card {
+  padding: 24px clamp(20px, 2vw, 34px) 18px;
+  border-radius: 18px;
+  box-shadow:
+    0 18px 54px #010f234a,
+    inset 0 0 0 4px #d5ae6014;
+}
+.emblem-halo {
+  width: 100px;
+  height: 100px;
+  margin-bottom: 14px;
+  box-shadow:
+    0 0 0 3px #d5ae6035,
+    0 7px 16px #071c3924;
+}
+.emblem-halo img {
+  width: 92px;
+  height: 92px;
+}
+.login-card-divider {
+  margin: 12px 0 9px;
+}
+.login-description {
+  margin-bottom: 15px;
+}
+.login-auth-info {
+  padding: 11px 13px;
+}
+.login-enter {
+  margin-top: 14px;
+  padding: 12px 16px;
+  min-height: 46px;
+  background: linear-gradient(105deg, #102e51, #174d70);
+  font-size: 13px;
+}
+.login-enter:hover {
+  background: #174c72;
+}
+.login-mode,
+.login-lockout,
+.login-details,
+.login-card .sound-settings,
+.login-card .install-app,
+.login-disclaimer {
+  margin-top: 10px;
+}
+.login-card .sound-settings {
+  padding-top: 6px;
+}
+.login-card .login-disclaimer {
+  padding-top: 10px;
+}
+.login-details summary,
+.sound-settings summary {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.login-details summary::after,
+.sound-settings summary::after {
+  content: "+";
+  margin-left: auto;
+  font-size: 16px;
+  color: var(--gilt);
+}
+.sidebar .sound-settings summary::after {
+  color: #e6c079;
+}
+.login-details[open] summary::after,
+.sound-settings[open] summary::after {
+  content: "−";
+}
+/* Permanent, compact download area, both before and after sign-in. */
+.project-downloads,
+.login-page > .project-downloads {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 14px;
+  margin: 0 0 16px;
+  border-radius: 12px;
+  border-top: 1px solid var(--border);
+}
+.login-page > .project-downloads {
+  max-width: 1130px;
+  margin: 0 auto;
+  background: #091f3980;
+  border: 1px solid #e3c38847;
+  color: #e1eaf3;
+}
+.project-downloads-heading {
+  margin: 0;
+  flex: 0 1 27%;
+}
+.project-downloads-heading svg {
+  color: var(--gilt);
+}
+.login-page .project-downloads-heading svg {
+  color: #dbb974;
+}
+.project-downloads h2 {
+  font-size: 13px;
+  font-weight: 700;
+}
+.project-downloads-links {
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.project-downloads-links a {
+  min-height: 49px;
+  gap: 11px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  background: linear-gradient(115deg, #0c2c4d, #173f60);
+  border-color: #476586;
+}
+.project-downloads-links a:hover {
+  border-color: #dcb974;
+  background: #1b507b;
+}
+.project-downloads-links a svg {
+  order: 2;
+  margin-left: auto;
+}
+.project-downloads-links strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.project-downloads-links small {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  margin-top: 3px;
+}
+#main {
+  padding-top: 18px;
+}
+.breadcrumb {
+  display: none;
+}
+.page-heading {
+  margin: 2px 0 17px;
+}
+.page-heading h1 {
+  letter-spacing: -0.035em;
+}
+.page-heading .eyebrow,
+.modal .eyebrow {
+  color: var(--gilt);
+  letter-spacing: 0.16em;
+  font-weight: 700;
+}
+.demo-strip {
+  margin-bottom: 14px;
+}
+.welcome {
+  align-items: center;
+  min-height: 232px;
+  border: 1px solid #b79d6966;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 78% 50%, #235679, transparent 50%),
+    linear-gradient(108deg, #081e39, #123951);
+  box-shadow: 0 8px 26px #02142517;
+}
+.welcome::before {
+  width: min(48%, 430px);
+  max-height: none;
+  opacity: 0.15;
+  top: 48%;
+  right: max(0px, calc(24% - 215px));
+}
+.welcome > :first-child {
+  z-index: 1;
+}
+.welcome h2 {
+  font-size: clamp(26px, 2.5vw, 40px);
+  line-height: 1.15;
+}
+.welcome .welcome-art {
+  width: 48%;
+  right: 0;
+  opacity: 1;
+  transform: none;
+}
+.seal-frame {
+  width: 143px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  padding: 6px;
+  background: linear-gradient(140deg, #f9da9b, #846431 65%, #f6d892);
+  box-shadow:
+    0 0 0 8px #061932b0,
+    0 0 0 9px #e9cd9070,
+    0 0 0 21px #0a263f90,
+    0 0 0 22px #e4bc6b48,
+    0 12px 34px #0005;
+}
+.seal-frame img {
+  width: 100%;
+  border-radius: 50%;
+}
+.panel,
+.stats article {
+  border-radius: 12px;
+}
+.panel {
+  box-shadow: 0 4px 18px #0b223710;
+}
+.modal {
+  position: relative;
+  border: 1px solid #bd9959a6;
+  border-radius: 16px;
+  color: var(--text);
+  box-shadow: 0 20px 90px #010e2359;
+}
+.modal:not(dialog) {
+  margin: auto;
+}
+.modal h2 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 26px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.modal .preview {
+  min-height: 180px;
+  padding: 24px 12px;
+  overflow-wrap: anywhere;
+}
+.modal .muted {
+  line-height: 1.65;
+}
+.inbox,
+.release-dialog {
+  margin: auto;
+  color: var(--text);
+  max-width: min(calc(100vw - 26px), 480px);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+dialog::backdrop,
+.modal-backdrop {
+  background: #03152cbd;
+  backdrop-filter: blur(6px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.inbox-link {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 8px 0 20px;
+  background: #719bad13;
+}
+.inbox-link:hover {
+  border-color: var(--gilt);
+}
+.inbox-link small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+}
+.inbox-link svg:last-child {
+  margin-left: auto;
+}
+.inbox ol {
+  margin: 10px 0 18px;
+  padding: 0;
+}
+.inbox li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.inbox time {
+  color: var(--muted);
+  font-size: 11px;
+}
+.check-release button,
+.release-resume,
+.finish-entry {
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--muted);
+  margin: 4px auto 0;
+}
+.sidebar .check-release button,
+.sidebar .check-release p {
+  color: #bdd0e4;
+  font-size: 10px;
+}
+.check-release button:hover,
+.finish-entry:hover {
+  text-decoration: underline;
+}
+.check-release p {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 4px;
+}
+.release-dialog {
+  width: 440px;
+  padding: clamp(18px, 5vw, 36px);
+  background: radial-gradient(
+    circle at top,
+    #1d4c6f 0,
+    #0b2949 44%,
+    #071c36 95%
+  );
+  border: 1px solid #d0ae6c;
+  border-radius: 20px;
+  box-shadow: 0 20px 84px #010b1f88;
+  color: #f4f6fa;
+  text-align: center;
+}
+.release-dialog::before {
+  opacity: 0.12;
+}
+.release-dialog img {
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #dfbe79,
+    0 0 0 8px #cda35322;
+}
+.release-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: #f1cd88;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.release-dialog h2 {
+  font: normal clamp(22px, 5vw, 30px)/1.2 var(--display);
+  letter-spacing: -0.025em;
+}
+.release-dialog p,
+.release-dialog label {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #d6e3ed;
+  margin: 14px 0 0;
+}
+.release-number {
+  margin: 14px auto;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #b6cada;
+}
+.release-dialog .primary,
+.release-resume {
+  background: linear-gradient(100deg, #e1b76c, #f3d59a);
+  border: 1px solid #e5c17b;
+  border-radius: 9px;
+  color: #102841;
+  font-size: 13px;
+  min-height: 47px;
+  width: 100%;
+  margin-top: 12px;
+  font-weight: 700;
+}
+.release-dialog .primary:enabled:hover,
+.release-resume:hover {
+  background: #ffe6af;
+}
+.release-dialog label {
+  display: flex;
+  text-align: left;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  cursor: pointer;
+}
+.release-dialog input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  accent-color: #b7893f;
+  flex: none;
+}
+.finish-entry {
+  color: #f2ce8b;
+  font-size: 13px;
+  margin-top: 10px;
+}
+.release-resume {
+  position: fixed;
+  right: 16px;
+  top: 6px;
+  z-index: 110;
+  width: auto;
+  padding: 10px 16px;
+  box-shadow: 0 6px 32px #07192f44;
+}
+.release-dialog .release-error {
+  color: #ffc1b0;
+}
+
+@media (max-width: 1023px) {
+  .login-page::before {
+    width: min(96vw, 640px);
+    top: 29%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .login-layout {
+    min-height: 0;
+    margin: 20px auto 24px;
+    gap: 14px;
+  }
+  .login-story h1 {
+    font-size: clamp(24px, 4vw, 34px);
+  }
+  .login-story {
+    padding: 4px 0 12px;
+  }
+  .shell::before {
+    width: 80vw;
+    right: -5vw;
+  }
+  .project-downloads,
+  .login-page > .project-downloads {
+    gap: 12px;
+  }
+  .project-downloads-heading {
+    flex-basis: 25%;
+  }
+  .project-downloads h2 {
+    font-size: 12px;
+  }
+  .welcome .welcome-art {
+    width: 40%;
+  }
+  .seal-frame {
+    width: 115px;
+  }
+}
+@media (max-width: 760px) {
+  .login-top {
+    padding: max(10px, env(safe-area-inset-top)) 0 10px;
+  }
+  .login-layout {
+    margin: 14px auto 22px;
+    display: block;
+    max-width: 465px;
+  }
+  .login-story {
+    text-align: center;
+    padding: 6px 0 17px;
+  }
+  .login-story h1 {
+    font-size: clamp(21px, 5.75vw, 28px);
+    line-height: 1.14;
+    letter-spacing: -0.02em;
+    margin: 5px 0 0;
+  }
+  .login-overline {
+    justify-content: center;
+    letter-spacing: 0.12em;
+    font-size: 8px;
+  }
+  .login-card {
+    padding: 20px 16px 14px;
+  }
+  .login-enter {
+    font-size: 12px;
+  }
+  .emblem-halo {
+    width: 82px;
+    height: 82px;
+    margin-bottom: 14px;
+  }
+  .emblem-halo img {
+    width: 74px;
+    height: 74px;
+  }
+  .login-auth-info {
+    padding: 10px;
+    gap: 9px;
+  }
+  .login-details summary,
+  .sound-settings summary,
+  .login-mode,
+  .login-lockout,
+  .login-disclaimer {
+    font-size: 10.5px;
+  }
+  .login-page > .project-downloads,
+  .project-downloads {
+    display: block;
+    padding: 8px 9px 9px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  .project-downloads-heading {
+    margin-bottom: 6px;
+    gap: 6px;
+  }
+  .project-downloads-heading svg {
+    width: 14px;
+    height: 14px;
+  }
+  .project-downloads h2 {
+    font-size: 11px;
+  }
+  .project-downloads-links {
+    gap: 6px;
+  }
+  .project-downloads-links a {
+    padding: 7px 8px;
+    gap: 5px;
+    border-radius: 7px;
+    min-height: 52px;
+  }
+  .project-downloads-links strong {
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+  .project-downloads-links small {
+    font-size: 9px;
+  }
+  .project-downloads-links a svg {
+    width: 15px;
+  }
+  #main {
+    padding-top: 14px;
+  }
+  .page-heading {
+    margin: 0 0 12px;
+  }
+  .shell::before {
+    width: 94vw;
+    top: 26%;
+    right: 2vw;
+  }
+  .panel::before,
+  .panel.doc-library::before,
+  .panel.access-register::before,
+  .panel.audit-journal::before {
+    width: min(85%, 320px);
+  }
+  .welcome::before {
+    width: 65%;
+    right: -12%;
+    opacity: 0.2;
+  }
+  .welcome .welcome-art {
+    width: 29%;
+    right: 1%;
+  }
+  .seal-frame {
+    width: clamp(54px, 14vw, 97px);
+    padding: 3px;
+    box-shadow:
+      0 0 0 5px #091c35a0,
+      0 0 0 6px #dfb76b70;
+  }
+  .welcome h2 {
+    font-size: clamp(20px, 4vw, 25px);
+  }
+  .welcome p {
+    font-size: 10.5px;
+  }
+  .modal h2 {
+    font-size: 21px;
+  }
+  .modal form {
+    margin-bottom: 2px;
+  }
+}
+@media (max-width: 520px) {
+  .welcome .welcome-art {
+    display: none;
+  }
+  .welcome::before {
+    width: 78%;
+    right: -18%;
+    opacity: 0.24;
+  }
+  .welcome h2 {
+    font-size: clamp(19px, 5.25vw, 25px);
+  }
+  .login-page {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .login-page::before {
+    top: 23%;
+    opacity: 0.18;
+  }
+  .inbox-link {
+    font-size: 12px;
+  }
+}
+@media (max-width: 359px) {
+  .login-card {
+    padding: 17px 12px 12px;
+  }
+  .project-downloads-links strong {
+    font-size: 10px;
+  }
+  .project-downloads-links a {
+    padding: 6px;
+    gap: 3px;
+  }
+  .project-downloads-links a svg {
+    width: 13px;
+  }
+  .release-dialog .primary {
+    padding: 12px 8px;
+    font-size: 12px;
+  }
+}
+@media (forced-colors: active) {
+  :root {
+    --seal: none;
+  }
+}
+
+.viewer-metadata {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.modal form input:not(:focus),
+.modal form select,
+.login-card .login-auth-info {
+  background-color: color-mix(in srgb, var(--background) 68%, transparent);
+}
+.sidebar .phone-inbox {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .sidebar .phone-inbox {
+    display: flex;
+  }
+  .top-actions .notification {
+    display: none;
+  }
+  .login-page::before {
+    left: 50%;
+  }
+  .welcome::before {
+    right: 0;
+    width: 40%;
+  }
+}
+@media (max-width: 760px) {
+  .welcome::before {
+    width: 58%;
+    right: -14%;
+  }
+  .panel.doc-library::before,
+  .panel.access-register::before,
+  .panel.audit-journal::before {
+    top: 180px;
+  }
+}
+@media (max-width: 520px) {
+  .welcome::before {
+    width: 72%;
+    right: -14%;
+  }
+  .login-page::before {
+    width: min(95vw, 435px);
+    top: 200px;
+  }
+}

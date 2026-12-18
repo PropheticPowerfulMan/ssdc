@@ -5,9 +5,9 @@ import {readFile} from 'node:fs/promises';
 const source=await readFile(new URL('../dist/sw.js',import.meta.url),'utf8');
 function worker(){
  const handlers={};const requests=[];
- const cached={static:true};const cache={addAll:async urls=>requests.push(...urls),match:async()=>cached};
+ const cached={static:true,text:()=>readFile(new URL('../dist/index.html',import.meta.url),'utf8')};const cache={addAll:async urls=>requests.push(...urls.map(request=>request.url)),match:async()=>cached};
  const self={location:{href:'https://example.test/ssdc/sw.js'},clients:{claim:async()=>{}},skipWaiting:()=>{},addEventListener:(name,fn)=>handlers[name]=fn};
- const context={self,URL,Response,caches:{open:async()=>cache,keys:async()=>[],delete:async()=>true},fetch:async()=>{throw Error('offline')}};
+ const context={self,URL,Request,Response,caches:{open:async()=>cache,keys:async()=>[],delete:async()=>true},fetch:async()=>{throw Error('offline')}};
  vm.runInNewContext(source,context);
  return {handlers,requests,cached};
 }
@@ -19,7 +19,7 @@ test('Manifest supplies standalone identity, scoped start URL and PNG icons',asy
 test('Install pre-caches only build assets, with no dynamic API paths',async()=>{
  const w=worker();let promise;w.handlers.install({waitUntil:value=>promise=value});await promise;
  assert.ok(w.requests.some(url=>url.endsWith('/index.html')));assert.ok(w.requests.some(url=>url.includes('/icons/ssdc-192.png')));
- assert.ok(w.requests.every(url=>!url.includes('/api/')));
+ assert.ok(w.requests.every(url=>!url.includes('/api/')&&!url.includes('/app-version.json')));
 });
 test('Sensitive, authenticated, cross-origin, query-bearing and write requests bypass the worker',()=>{
  const w=worker();for(const request of [

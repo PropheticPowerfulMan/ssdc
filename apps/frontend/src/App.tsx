@@ -1,3 +1,8 @@
+import DocumentLibrary from "./components/DocumentLibrary";
+import AuditJournal, {
+  auditActions as actions,
+} from "./components/AuditJournal";
+import Notifications from "./components/Notifications";
 import AccessRequests from "./components/AccessRequests";
 import { createDemoRequests, type AccessRequest } from "./services/access";
 import ProjectDownloads from "./components/ProjectDownloads";
@@ -13,7 +18,6 @@ import {
   Users,
   ScrollText,
   Settings,
-  Search,
   Bell,
   ChevronRight,
   ArrowUpRight,
@@ -38,6 +42,7 @@ import {
 import { api, content, demo, identity, connect } from "./services/api";
 import {
   documents as samples,
+  excerpts,
   events as sampleEvents,
   levels,
   type Document,
@@ -58,19 +63,6 @@ const navigation = [
   { name: "Journal d’audit", icon: ScrollText },
   { name: "Administration", icon: Settings },
 ];
-const actions: Record<string, string> = {
-  "document.read": "Consultation de document",
-  "document.upload": "Nouveau document déposé",
-  "access.approved": "Demande d’accès approuvée",
-  "access.request": "Demande d’accès créée",
-  "access.rejected": "Demande d’accès refusée",
-  "access.cancelled": "Demande d’accès annulée",
-  "access.revoke": "Autorisation révoquée",
-  "access.list": "Consultation des demandes",
-  "exercise.reset": "Exercice fictif réinitialisé",
-  "document.list": "Consultation du répertoire",
-  "document.metadata": "Consultation des métadonnées",
-};
 function Badge({ level }: { level: number }) {
   return (
     <span className={"badge level-" + level}>
@@ -108,8 +100,7 @@ export default function App({ startupError = "" }: { startupError?: string }) {
     [requests, setRequests] = useState<AccessRequest[]>(() =>
       demo ? createDemoRequests() : [],
     ),
-    [search, setSearch] = useState(""),
-    [filter, setFilter] = useState("all"),
+    [inbox, setInbox] = useState(false),
     [viewer, setViewer] = useState<Document | null>(null),
     [preview, setPreview] = useState(""),
     [notice, setNotice] = useState(""),
@@ -121,7 +112,13 @@ export default function App({ startupError = "" }: { startupError?: string }) {
       () => window.matchMedia("(max-width: 1023px)").matches,
     ),
     [sound, setSound] = useState(soundsEnabled),
-    [dark, setDark] = useState(false),
+    [dark, setDark] = useState(() => {
+      try {
+        return localStorage.getItem("ssdc-theme") === "dark";
+      } catch {
+        return false;
+      }
+    }),
     [name, setName] = useState(demo ? "Agent de démonstration" : ""),
     [roles, setRoles] = useState<string[]>([]);
   const notify = (message: string, cue: Sound = "notification") => {
@@ -155,6 +152,7 @@ export default function App({ startupError = "" }: { startupError?: string }) {
     const drawer = document.getElementById("main-navigation");
     drawer?.querySelector<HTMLButtonElement>(".drawer-close")?.focus();
     const trap = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (e.key !== "Tab") return;
       const items = Array.from(
         drawer?.querySelectorAll<HTMLElement>("button,a[href]") ?? [],
@@ -174,11 +172,6 @@ export default function App({ startupError = "" }: { startupError?: string }) {
       previous?.focus();
     };
   }, [compact, mobile]);
-  useEffect(() => {
-    if (!search) return;
-    const timer = setTimeout(() => playSound("search"), 350);
-    return () => clearTimeout(timer);
-  }, [search]);
   useEffect(() => {
     const changed = () => setSound(soundsEnabled());
     window.addEventListener("ssdc-sounds-change", changed);
@@ -212,10 +205,18 @@ export default function App({ startupError = "" }: { startupError?: string }) {
   }, [notice]);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
+    try {
+      localStorage.setItem(
+        "ssdc-theme",
+        document.documentElement.dataset.theme,
+      );
+    } catch {
+      /* Stockage désactivé */
+    }
   }, [dark]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
         if (viewer || upload) playSound("close");
         else if (mobile) playSound("menuClose");
         setViewer(null);
@@ -231,6 +232,7 @@ export default function App({ startupError = "" }: { startupError?: string }) {
     const previous = document.activeElement as HTMLElement | null;
     const modal = document.querySelector<HTMLElement>(".modal");
     const trap = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (e.key !== "Tab" || !modal) return;
       const elements = Array.from(
         modal.querySelectorAll<HTMLElement>(
@@ -253,18 +255,16 @@ export default function App({ startupError = "" }: { startupError?: string }) {
       previous?.focus();
     };
   }, [viewer, upload]);
-  const filtered = docs.filter(
-    (d) =>
-      d.title
-        .toLocaleLowerCase("fr")
-        .includes(search.toLocaleLowerCase("fr")) &&
-      (filter === "all" || String(d.classification) === filter),
-  );
+  const pending = requests.filter((r) => r.status === "pending");
   async function open(doc: Document) {
     setPreview("");
     if (demo) {
       setPreview(
-        "EXERCICE DE DÉMONSTRATION\n\nCe document est entièrement fictif. Il illustre le parcours de consultation du SSDC-RDC.\n\nAucune information institutionnelle réelle n’est présente sur cette page publique.",
+        "EXERCICE DE DÉMONSTRATION  ·  " +
+          doc.id +
+          "\n\n" +
+          (excerpts[doc.id] ?? "Exemple de consultation.") +
+          "\n\nDocument fictif. Aucune information institutionnelle réelle.",
       );
       setViewer(doc);
       playSound("viewerOpen");
@@ -346,48 +346,54 @@ export default function App({ startupError = "" }: { startupError?: string }) {
           </tr>
         </thead>
         <tbody>
-          {filtered.slice(0, page === "Tableau de bord" ? 4 : 100).map((d) => (
-            <tr key={d.id}>
-              <td>
-                <button className="document-name" onClick={() => void open(d)}>
-                  <span className="file-icon">
-                    <Files size={19} />
+          {[...docs]
+            .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+            .slice(0, 4)
+            .map((d) => (
+              <tr key={d.id}>
+                <td>
+                  <button
+                    className="document-name"
+                    onClick={() => void open(d)}
+                  >
+                    <span className="file-icon">
+                      <Files size={19} />
+                    </span>
+                    <span>
+                      {d.title}
+                      <small>
+                        {d.compartments.join(" · ") || "Diffusion générale"} ·{" "}
+                        {demo ? "Fichier fictif" : "Document protégé"}
+                      </small>
+                    </span>
+                  </button>
+                </td>
+                <td data-label="Classification">
+                  <Badge level={d.classification} />
+                </td>
+                <td className="date" data-label="Modifié le">
+                  {new Date(d.created_at).toLocaleDateString("fr-FR")}
+                </td>
+                <td data-label="Statut">
+                  <span className="status">
+                    <i />
+                    Disponible
                   </span>
-                  <span>
-                    {d.title}
-                    <small>
-                      {d.compartments.join(" · ") || "Diffusion générale"} ·{" "}
-                      {demo ? "Fichier fictif" : "Document protégé"}
-                    </small>
-                  </span>
-                </button>
-              </td>
-              <td data-label="Classification">
-                <Badge level={d.classification} />
-              </td>
-              <td className="date" data-label="Modifié le">
-                {new Date(d.created_at).toLocaleDateString("fr-FR")}
-              </td>
-              <td data-label="Statut">
-                <span className="status">
-                  <i />
-                  Disponible
-                </span>
-              </td>
-              <td>
-                <button
-                  className="icon-button"
-                  aria-label={"Consulter " + d.title}
-                  onClick={() => void open(d)}
-                >
-                  <Eye size={17} />
-                </button>
-              </td>
-            </tr>
-          ))}
+                </td>
+                <td>
+                  <button
+                    className="icon-button"
+                    aria-label={"Consulter " + d.title}
+                    onClick={() => void open(d)}
+                  >
+                    <Eye size={17} />
+                  </button>
+                </td>
+              </tr>
+            ))}
         </tbody>
       </table>
-      {!filtered.length && (
+      {!docs.length && (
         <div className="empty">
           Aucun document accessible ne correspond à votre recherche.
         </div>
@@ -477,7 +483,6 @@ export default function App({ startupError = "" }: { startupError?: string }) {
               onClick={() => {
                 setPage(n.name);
                 setMobile(false);
-                setSearch("");
               }}
             >
               <n.icon size={19} />
@@ -491,6 +496,17 @@ export default function App({ startupError = "" }: { startupError?: string }) {
             </button>
           ))}
         </nav>
+        <button
+          className="nav-item phone-inbox"
+          aria-haspopup="dialog"
+          data-sound="notification"
+          onClick={() => {
+            setMobile(false);
+            setInbox(true);
+          }}
+        >
+          <Bell size={18} /> <span>Notifications</span>
+        </button>
         <div className="sidebar-bottom">
           <SoundSettings />
           <InstallApp />
@@ -576,14 +592,14 @@ export default function App({ startupError = "" }: { startupError?: string }) {
             <button
               className="icon-button notification"
               aria-label="Informations"
-              onClick={() =>
-                notify(
-                  "Projet proposé, non accrédité. Les niveaux de classification restent à valider.",
-                )
-              }
+              aria-haspopup="dialog"
+              onClick={() => {
+                playSound("notification");
+                setInbox(true);
+              }}
             >
               <Bell size={19} />
-              <i />
+              {!!pending.length && <i />}
             </button>
             <div className="avatar">
               {demo ? "AD" : name.slice(0, 2).toUpperCase()}
@@ -604,7 +620,9 @@ export default function App({ startupError = "" }: { startupError?: string }) {
                     setEntered(false);
                     setPage("Tableau de bord");
                     setMobile(false);
-                    setSearch("");
+                    setRequests(createDemoRequests());
+                    setEvents(sampleEvents);
+                    setNotice("");
                     setViewer(null);
                     setUpload(false);
                   } else
@@ -631,7 +649,20 @@ export default function App({ startupError = "" }: { startupError?: string }) {
               <p>
                 {page === "Tableau de bord"
                   ? "Une vision claire de votre patrimoine informationnel."
-                  : "Gérez les informations dans le respect du besoin d’en connaître."}
+                  : (
+                      {
+                        Documents:
+                          "Recherchez et consultez les documents qui vous sont accessibles.",
+                        Classification:
+                          "Retrouvez les règles de diffusion propres à chaque niveau.",
+                        "Demandes d’accès":
+                          "Créez une demande et suivez les autorisations accordées.",
+                        "Journal d’audit":
+                          "Consultez les décisions et les opérations enregistrées.",
+                        Administration:
+                          "Consultez la configuration et les limites du déploiement.",
+                      } as Record<string, string>
+                    )[page]}
               </p>
             </div>
             <button
@@ -695,21 +726,14 @@ export default function App({ startupError = "" }: { startupError?: string }) {
                       </button>
                     </div>
                     <div className="welcome-art" aria-hidden="true">
-                      <div className="orbit one" />
-                      <div className="orbit two" />
-                      <div className="orbit three" />
-                      <div className="shield-mark">
-                        <ShieldCheck size={94} strokeWidth={1} />
+                      <div className="seal-frame">
+                        <img
+                          alt=""
+                          src={
+                            import.meta.env.BASE_URL + "assets/embleme-rdc.jpeg"
+                          }
+                        />
                       </div>
-                      <span className="art-label top">
-                        <LockKeyhole size={13} />
-                        Chiffrement AES-256-GCM
-                      </span>
-                      <span className="art-label bottom">
-                        <CheckCircle2 size={13} />
-                        Accès selon habilitation
-                      </span>
-                      <span className="star">★</span>
                     </div>
                     <div className="national-line" />
                   </section>
@@ -744,12 +768,7 @@ export default function App({ startupError = "" }: { startupError?: string }) {
                       </span>
                       <span>Demandes en attente</span>
                       <strong>
-                        {demo
-                          ? "02"
-                          : requests
-                              .filter((r) => r.status === "pending")
-                              .length.toString()
-                              .padStart(2, "0")}
+                        {pending.length.toString().padStart(2, "0")}
                       </strong>
                       <small>
                         {demo
@@ -893,32 +912,7 @@ export default function App({ startupError = "" }: { startupError?: string }) {
                 </>
               )}
               {page === "Documents" && (
-                <section className="panel documents-panel">
-                  <div className="toolbar">
-                    <label className="search">
-                      <Search size={18} />
-                      <input
-                        aria-label="Rechercher un document"
-                        placeholder="Rechercher un document…"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                      />
-                    </label>
-                    <select
-                      aria-label="Filtrer par classification"
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                    >
-                      <option value="all">Toutes les classifications</option>
-                      {levels.map((l, i) => (
-                        <option key={l} value={i}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {documentTable}
-                </section>
+                <DocumentLibrary documents={docs} onOpen={open} />
               )}
               {page === "Classification" && (
                 <section className="panel policy-list">
@@ -974,29 +968,11 @@ export default function App({ startupError = "" }: { startupError?: string }) {
                 />
               )}
               {page === "Journal d’audit" && (
-                <section className="panel policy-list">
-                  <h3>Journal des événements {demo ? "· fictifs" : ""}</h3>
-                  <p>
-                    Le journal SQL n’est pas une archive immuable. Un stockage
-                    externe append-only est requis avant une exploitation
-                    institutionnelle.
-                  </p>
-                  {events.map((e, i) => (
-                    <article key={i}>
-                      <Activity size={20} />
-                      <b>{actions[e.action] || e.action}</b>
-                      <span>{e.allowed ? "Autorisé" : "Refusé"}</span>
-                      <time>
-                        {new Date(e.created_at).toLocaleString("fr-FR")}
-                      </time>
-                    </article>
-                  ))}
-                  {!events.length && (
-                    <div className="empty">
-                      Journal réservé aux comptes autorisés.
-                    </div>
-                  )}
-                </section>
+                <AuditJournal
+                  events={events}
+                  demo={demo}
+                  authorized={demo || roles.includes("auditor")}
+                />
               )}
               {page === "Administration" && (
                 <section className="panel policy-list">
@@ -1060,6 +1036,14 @@ export default function App({ startupError = "" }: { startupError?: string }) {
           </button>
         </div>
       )}
+      {inbox && (
+        <Notifications
+          pending={pending}
+          events={events}
+          onClose={() => setInbox(false)}
+          onNavigate={setPage}
+        />
+      )}
       {viewer && (
         <div className="modal-backdrop">
           <section
@@ -1081,6 +1065,10 @@ export default function App({ startupError = "" }: { startupError?: string }) {
               </button>
             </div>
             <h2 id="viewer-title">{viewer.title}</h2>
+            <p className="viewer-metadata">
+              {viewer.compartments.join(" · ") || "Diffusion générale"} ·{" "}
+              {new Date(viewer.created_at).toLocaleDateString("fr-FR")}
+            </p>
             <div className="watermark">
               {name} · {new Date().toLocaleString("fr-FR")} ·{" "}
               {demo ? "FICTIF" : "CONSULTATION NOMINATIVE"}

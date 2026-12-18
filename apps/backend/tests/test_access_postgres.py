@@ -86,3 +86,34 @@ def test_postgres_conflicting_decisions_have_one_winner(postgres):
         grant=db.get(Grant,(document_id,"reader"))
         assert item.status in ["approved","rejected"]
         assert (grant is not None) == (item.status=="approved")
+
+
+def test_postgres_stale_revoke_cannot_cancel_a_concurrent_renewal(postgres):
+    from app.access import revoke_request
+
+    engine, document_id = postgres
+    with Session(engine) as db:
+        owner = db.get(User, "owner")
+        reader = db.get(User, "reader")
+        payload = RequestInput(document_id=UUID(document_id), justification="Fictional renewal review")
+        old_id = UUID(request_access(payload, reader, db)["id"])
+        decide(old_id, DecisionInput(approve=True, hours=1), owner, db)
+        expired = now() - timedelta(minutes=1)
+        db.get(AccessRequest, str(old_id)).granted_until = expired
+        db.get(Grant, (document_id, "reader")).expires_at = expired
+        db.commit()
+        new_id = UUID(request_access(payload, reader, db)["id"])
+
+    def revoke_old():
+        with Session(engine) as db:
+            revoke_request(old_id, db.get(User, "owner"), db)
+
+    def approve_new():
+        with Session(engine) as db:
+            decide(new_id, DecisionInput(approve=True, hours=2), db.get(User, "owner"), db)
+
+    assert simultaneous(revoke_old, approve_new) == [200, 409]
+    with Session(engine) as db:
+        assert db.get(Grant, (document_id, "reader")).request_id == str(new_id)
+        assert db.get(AccessRequest, str(old_id)).revoked_at is None
+        assert db.get(AccessRequest, str(new_id)).status == "approved"

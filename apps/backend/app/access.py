@@ -70,17 +70,30 @@ def request_access(body: RequestInput, user: User = Depends(current_user), db: S
     return {"id": request.id, "status": request.status}
 
 
+def current_grant(request, grant):
+    return bool(
+        request.status == "approved" and grant is not None
+        and grant.request_id == request.id and request.revoked_at is None
+        and grant.user_id == request.user_id and grant.document_id == request.document_id
+    )
+
+
 def serialize_request(db, user, request, doc):
     approver = can_approve(user, doc, request.user_id)
     target = db.get(User, request.user_id)
     grant = db.get(Grant, (doc.id, request.user_id))
-    deadline = request.granted_until or (grant.expires_at if grant else None)
+    linked = current_grant(request, grant)
+    deadline = request.granted_until or (grant.expires_at if linked else None)
     state = request.status
     if state == "approved":
         if deadline is not None and not future(deadline):
             state = "expired"
-        elif grant is None or not future(grant.expires_at):
-            state = "revoked"
+        elif not linked:
+            # A legacy approval without a known deadline is historical.
+            # The presence of a newer permission says nothing about that decision.
+            state = "approved"
+        elif not future(grant.expires_at):
+            state = "expired"
         elif target is None or not can_read(target, doc, grant):
             state = "suspended"
         else:
@@ -92,10 +105,10 @@ def serialize_request(db, user, request, doc):
         "justification": request.justification, "status": request.status,
         "access_state": state, "created_at": request.created_at,
         "decided_at": request.decided_at, "decision_reason": request.decision_reason,
-        "grant_expires_at": deadline,
+        "grant_expires_at": deadline, "revoked_at": request.revoked_at,
         "can_decide": request.status == "pending" and approver,
         "can_cancel": request.status == "pending" and request.user_id == user.id,
-        "can_revoke": request.status == "approved" and approver and grant is not None and future(grant.expires_at),
+        "can_revoke": approver and linked and state in {"active", "suspended"},
     }
 
 
@@ -103,7 +116,7 @@ def serialize_request(db, user, request, doc):
 def requests(user: User = Depends(current_user), db: Session = Depends(database)):
     query = (select(AccessRequest, Document).join(Document, Document.id == AccessRequest.document_id)
              .where(or_(AccessRequest.user_id == user.id, Document.owner_id == user.id))
-             .order_by(AccessRequest.created_at.desc(), AccessRequest.id.desc()))
+             .order_by(AccessRequest.created_at.desc().nullslast(), AccessRequest.id.desc()))
     result = [serialize_request(db, user, request, doc) for request, doc in db.execute(query)
               if request.user_id == user.id or can_approve(user, doc, request.user_id)]
     audit(db, user, "access.list")
@@ -131,6 +144,10 @@ def decide(request_id: UUID, body: DecisionInput, user: User = Depends(current_u
         raise HTTPException(409, "Habilitation du demandeur invalide")
     if not body.approve and len(body.reason) < 10:
         raise HTTPException(422, "Un motif de refus d’au moins 10 caractères est requis.")
+    grant = db.get(Grant, (doc.id, request.user_id)) if body.approve else None
+    if grant is not None and future(grant.expires_at):
+        # Imported or pre-0002 duplicate requests must not replace a live decision.
+        raise HTTPException(409, "Une autorisation existe déjà pour ce bénéficiaire.")
     request.status = "approved" if body.approve else "rejected"
     request.decided_by, request.decided_at = user.id, now()
     request.decision_reason = body.reason or None
@@ -139,11 +156,11 @@ def decide(request_id: UUID, body: DecisionInput, user: User = Depends(current_u
         if doc.expires_at is not None:
             deadline = min(deadline, utc(doc.expires_at))
         request.granted_until = deadline
-        grant = db.get(Grant, (doc.id, request.user_id))
         if grant is None:
             grant = Grant(document_id=doc.id, user_id=request.user_id)
             db.add(grant)
         grant.expires_at = deadline
+        grant.request_id = request.id
     audit(db, user, "access." + request.status, doc.id)
     return {"status": request.status, "grant_expires_at": request.granted_until}
 
@@ -160,15 +177,43 @@ def cancel(request_id: UUID, user: User = Depends(current_user), db: Session = D
     return {"status": request.status}
 
 
+def revoke_current(db, user, doc, grant, request):
+    if grant is None or not future(grant.expires_at):
+        raise HTTPException(409, "Cette autorisation est absente ou expirée.")
+    if request is not None and (
+        not current_grant(request, grant)
+        or (request.granted_until is not None and not future(request.granted_until))
+    ):
+        raise HTTPException(409, "Cette demande ne correspond plus au droit actuel. Actualisez le registre.")
+    revoked_at = now()
+    if request is not None:
+        request.status = "revoked"
+        request.revoked_at = revoked_at
+    db.delete(grant)
+    audit(db, user, "access.revoke", doc.id)
+    return {"status": "revoked", "revoked_at": revoked_at}
+
+
+@router.post("/access-requests/{request_id}/revoke")
+def revoke_request(request_id: UUID, user: User = Depends(current_user), db: Session = Depends(database)):
+    request, doc = locked_request(db, request_id)
+    require(db, user, request is not None and can_approve(user, doc, request.user_id),
+            "access.revoke", str(request_id))
+    grant = db.get(Grant, (doc.id, request.user_id), populate_existing=True)
+    return revoke_current(db, user, doc, grant, request)
+
+
 @router.post("/documents/{document_id}/revoke/{subject}")
 def revoke(document_id: UUID, subject: str, user: User = Depends(current_user), db: Session = Depends(database)):
+    """Compatibility route for first-time or direct grants, never for renewals."""
     doc = locked_document(db, document_id)
     require(db, user, doc is not None and can_approve(user, doc, subject), "access.revoke", str(document_id))
-    grant = db.get(Grant, (doc.id, subject))
-    if grant:
-        db.delete(grant)
-    for request in db.scalars(select(AccessRequest).where(AccessRequest.document_id == doc.id,
-                             AccessRequest.user_id == subject, AccessRequest.status == "approved")):
-        request.status = "revoked"
-    audit(db, user, "access.revoke", doc.id)
-    return {"status": "revoked"}
+    grant = db.get(Grant, (doc.id, subject), populate_existing=True)
+    decisions = db.scalars(select(AccessRequest).where(
+        AccessRequest.document_id == doc.id, AccessRequest.user_id == subject,
+        AccessRequest.status.in_(("approved", "revoked"))
+    ).limit(2)).all()
+    if len(decisions) > 1:
+        raise HTTPException(409, "Plusieurs autorisations existent dans l’historique. Précisez la demande à révoquer.")
+    request = decisions[0] if decisions else None
+    return revoke_current(db, user, doc, grant, request)

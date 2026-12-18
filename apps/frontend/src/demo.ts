@@ -85,3 +85,18 @@ export const events = [
     created_at: "2026-10-31T08:05:00Z",
   },
 ];
+
+export const excerpts: Record<string, string> = {
+  "DEMO-001":
+    "Phase pilote\nUn service fictif numérise un lot de dix dossiers. L’équipe vérifie le classement et la lisibilité de chaque pièce avant de valider le transfert.",
+  "DEMO-002":
+    "Relevé des décisions\nLe comité fictif retient deux priorités pour la prochaine séance. Les responsables prépareront un inventaire des dossiers et proposeront une durée de conservation pour chaque catégorie.",
+  "DEMO-003":
+    "Exercice de continuité\nEn cas d’indisponibilité simulée du répertoire, le coordinateur consigne les opérations en attente. À la reprise, il contrôle leur traitement et établit un bilan de l’exercice.",
+  "DEMO-004":
+    "Cas pratique\nUne brochure destinée au public relève ici du niveau non classifié. Son classement ne dispense pas de vérifier les droits de consultation dans le répertoire.",
+  "DEMO-005":
+    "Schéma de principe\nDans cet exercice, le portail, le service d’identité et le répertoire ont des responsabilités distinctes. Les participants décrivent le trajet d’une demande de consultation et les traces attendues.",
+  "DEMO-006":
+    "Extrait de l’inventaire\nAtlas • Gestion de dossiers • En évaluation\nMosaïque • Catalogue de formulaires • En test\nHorizon • Suivi des formations • En préparation",
+};

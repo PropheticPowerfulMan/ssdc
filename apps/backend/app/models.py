@@ -58,6 +58,8 @@ class Grant(Base):
     document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Owner grants created at upload do not originate from an access request.
+    request_id: Mapped[str | None] = mapped_column(ForeignKey("access_requests.id", name="fk_permission_request"))
 
 
 class AccessRequest(Base):
@@ -72,6 +74,7 @@ class AccessRequest(Base):
     created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now)
     decision_reason: Mapped[str | None] = mapped_column(String(1000))
     granted_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AuditEvent(Base):

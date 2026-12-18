@@ -31,6 +31,10 @@ jobs:
         working-directory: apps/frontend
       - run: node scripts/check-access-workflow.mjs
         working-directory: apps/frontend
+      - run: node scripts/check-library-journal.mjs
+        working-directory: apps/frontend
+      - run: node scripts/check-release.mjs
+        working-directory: apps/frontend
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/frontend/dist

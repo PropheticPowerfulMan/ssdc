@@ -1,12 +1,13 @@
+import { CheckUpdates } from "./MandatoryUpdate";
 import { useEffect, useState } from "react";
-import { Download, RefreshCw, WifiOff, CheckCircle2 } from "lucide-react";
+import { Download, WifiOff, CheckCircle2 } from "lucide-react";
 import { playSound } from "../services/sounds";
 type InstallPrompt = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 let promptEvent: InstallPrompt | null = null;
-let registration: Promise<ServiceWorkerRegistration> | undefined;
+
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   promptEvent = event as InstallPrompt;
@@ -18,7 +19,6 @@ export default function InstallApp() {
       window.matchMedia("(display-mode: standalone)").matches,
     ),
     [offline, setOffline] = useState(!navigator.onLine),
-    [waiting, setWaiting] = useState<ServiceWorker | null>(null),
     [help, setHelp] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
@@ -34,47 +34,11 @@ export default function InstallApp() {
     window.addEventListener("appinstalled", done);
     window.addEventListener("online", network);
     window.addEventListener("offline", network);
-    let cancelled = false;
-    let observed: ServiceWorkerRegistration | undefined;
-    let installing: ServiceWorker | null = null;
-    const stateChanged = () => {
-      if (
-        !cancelled &&
-        installing?.state === "installed" &&
-        navigator.serviceWorker.controller
-      )
-        setWaiting(observed?.waiting ?? installing);
-    };
-    const updateFound = () => {
-      installing = observed?.installing ?? null;
-      installing?.addEventListener("statechange", stateChanged);
-    };
-    if (import.meta.env.PROD && "serviceWorker" in navigator) {
-      registration ??= navigator.serviceWorker.register(
-        import.meta.env.BASE_URL + "sw.js",
-        { scope: import.meta.env.BASE_URL },
-      );
-      void registration
-        .then((reg) => {
-          if (cancelled) return;
-          observed = reg;
-          setWaiting(reg.waiting);
-          reg.addEventListener("updatefound", updateFound);
-          updateFound();
-        })
-        .catch(() => {
-          if (!cancelled)
-            setError("Le mode hors connexion n’a pas pu être activé.");
-        });
-    }
     return () => {
-      cancelled = true;
       window.removeEventListener("ssdc-install-ready", ready);
       window.removeEventListener("appinstalled", done);
       window.removeEventListener("online", network);
       window.removeEventListener("offline", network);
-      observed?.removeEventListener("updatefound", updateFound);
-      installing?.removeEventListener("statechange", stateChanged);
     };
   }, []);
   async function install() {
@@ -95,15 +59,6 @@ export default function InstallApp() {
       playSound("error");
     }
   }
-  function update() {
-    playSound("update");
-    navigator.serviceWorker.addEventListener(
-      "controllerchange",
-      () => window.location.reload(),
-      { once: true },
-    );
-    waiting?.postMessage({ type: "ACTIVATE_UPDATE" });
-  }
   return (
     <div className="install-app">
       {offline && (
@@ -112,12 +67,7 @@ export default function InstallApp() {
           Hors connexion · interface et démonstration uniquement
         </p>
       )}
-      {waiting ? (
-        <button className="install-button" onClick={update}>
-          <RefreshCw size={15} />
-          Mettre à jour l’application
-        </button>
-      ) : installed ? (
+      {installed ? (
         <p className="installed-state">
           <CheckCircle2 size={14} />
           Application installée / mode autonome
@@ -155,6 +105,7 @@ export default function InstallApp() {
           </p>
         </div>
       )}
+      <CheckUpdates />
       {error && (
         <p className="install-error" role="status">
           {error}

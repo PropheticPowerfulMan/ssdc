@@ -19,7 +19,20 @@ export async function connect() {
     await identity.login({ acr: { essential: true, values: ["2"] } });
   return authenticated;
 }
+let writes = 0;
+export function pendingWrites() {
+  return writes;
+}
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const write = (init.method ?? "GET").toUpperCase() !== "GET";
+  if (write) writes++;
+  try {
+    return await request<T>(path, init);
+  } finally {
+    if (write) writes--;
+  }
+}
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (demo) throw new Error("Action réservée au serveur institutionnel.");
   await identity.updateToken(30);
   const headers = new Headers(init.headers);

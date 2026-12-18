@@ -104,6 +104,7 @@ export default function AccessRequests({
             decided_at: null,
             decision_reason: null,
             grant_expires_at: null,
+            revoked_at: null,
             can_decide: false,
             can_cancel: true,
             can_revoke: false,
@@ -162,6 +163,8 @@ export default function AccessRequests({
                       : r.grant_expires_at,
                   can_decide: false,
                   can_cancel: false,
+                  revoked_at:
+                    kind === "revoke" ? new Date().toISOString() : r.revoked_at,
                   can_revoke: kind === "approve",
                 }
               : r,
@@ -171,7 +174,7 @@ export default function AccessRequests({
       } else {
         const path =
           kind === "revoke"
-            ? `/documents/${encodeURIComponent(item.document_id)}/revoke/${encodeURIComponent(item.user_id)}`
+            ? `/access-requests/${encodeURIComponent(item.id)}/revoke`
             : `/access-requests/${encodeURIComponent(item.id)}/${kind === "cancel" ? "cancel" : "decision"}`;
         await api(path, {
           method: "POST",
@@ -381,7 +384,7 @@ export default function AccessRequests({
             >
               <option value="all">Tous les statuts</option>
               {Object.entries(accessLabels)
-                .filter(([k]) => k !== "approved")
+
                 .map(([key, label]) => (
                   <option key={key} value={key}>
                     {label}
@@ -460,6 +463,12 @@ function RequestCard({
           <div>
             <dt>Traitée le</dt>
             <dd>{timestamp(item.decided_at)}</dd>
+          </div>
+        )}
+        {item.revoked_at && (
+          <div>
+            <dt>Accès révoqué le</dt>
+            <dd>{timestamp(item.revoked_at)}</dd>
           </div>
         )}
         {item.grant_expires_at && (
